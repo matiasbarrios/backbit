@@ -36,7 +36,11 @@ jobs:
       - name: Install tinyjs and Inno Setup
         shell: pwsh
         run: |
-          irm https://tinyjs.app/install.ps1 | iex
+          # Run from a file, not `irm | iex`: install.ps1 starts with a UTF-8 BOM, and
+          # through iex that breaks its first comment line ("The term 'Windows'...")
+          $installer = Join-Path $env:RUNNER_TEMP 'tinyjs-install.ps1'
+          Invoke-RestMethod https://tinyjs.app/install.ps1 -OutFile $installer
+          & $installer
           Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\tinyjs"
           winget install --id JRSoftware.InnoSetup -e --accept-source-agreements --accept-package-agreements
 
