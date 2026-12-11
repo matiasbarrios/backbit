@@ -1,14 +1,48 @@
 // Requirements
-import fs from 'node:fs';
-import path from 'node:path';
-import crypto from 'node:crypto';
-import { doAsync } from '../helpers/iterator';
+import { doAsync } from '../helpers/iterator.js';
+import { dirname, join } from '../helpers/path.js';
 
 
 // Constants
-const { mkdir, unlink, rename, stat, utimes } = fs.promises;
-
 const CONTINUOUS_PROGRESS_THROTTLE = 50; // ms
+
+const CHUNK_SIZE = 1024 * 1024; // bytes
+
+
+// Internal
+// tjs.remove also deletes folders, recursively. Only ever remove files here,
+// like Node's unlink did.
+const unlink = async (p) => {
+    const st = await tjs.lstat(p);
+    if (st.isDirectory) throw new Error(`Not a file: ${p}`);
+    await tjs.remove(p);
+};
+
+
+// Copies in chunks so progress can be reported and a cancel takes effect
+// mid-file. Resolves false when cancelled.
+const fileCopy = async ({ from, to, token, onChunk }) => {
+    const read = await tjs.open(from, 'r');
+    try {
+        const write = await tjs.open(to, 'w');
+        try {
+            const buffer = new Uint8Array(CHUNK_SIZE);
+            const copyNext = async (position) => {
+                if (token?.cancelled) return false;
+                const n = await read.read(buffer, position);
+                if (!n) return true;
+                await write.write(buffer.subarray(0, n), position);
+                onChunk(n);
+                return copyNext(position + n);
+            };
+            return await copyNext(0);
+        } finally {
+            await write.close();
+        }
+    } finally {
+        await read.close();
+    }
+};
 
 
 // Exported
@@ -22,8 +56,8 @@ export const planRun = async ({
     // On Each step
     await doAsync(plan, async (step) => {
         const stepPath = step.relativePath;
-        const sourceAbsolutePath = path.join(source, stepPath);
-        const destinationAbsolutePath = path.join(destination, stepPath);
+        const sourceAbsolutePath = join(source, stepPath);
+        const destinationAbsolutePath = join(destination, stepPath);
 
         if (token.cancelled) return;
 
@@ -42,45 +76,30 @@ export const planRun = async ({
         // Copy (add or update)
 
         // Ensure destination directory exists
-        await mkdir(path.dirname(destinationAbsolutePath), { recursive: true });
+        await tjs.makeDir(dirname(destinationAbsolutePath), { recursive: true });
 
         // Initialize a temporary file
         onProgress({ progressType: 'backup-file-start', stepPath, stepCopiedBytes: 0 });
 
         let stepCopiedBytes = 0;
         const destinationTemporaryPath = `${destinationAbsolutePath}.backbit.${crypto.randomUUID()}.tmp`;
-        let read;
-        let write;
 
         try {
-            // Copy using streams
-            await new Promise((resolve, reject) => {
-                read = fs.createReadStream(sourceAbsolutePath);
-                write = fs.createWriteStream(destinationTemporaryPath);
-
-                read.on('error', reject);
-                write.on('error', reject);
-
-                read.on('data', (chunk) => {
-                    stepCopiedBytes += chunk.length;
+            const completed = await fileCopy({
+                from: sourceAbsolutePath,
+                to: destinationTemporaryPath,
+                token,
+                onChunk: (n) => {
+                    stepCopiedBytes += n;
                     onProgress({
                         progressType: 'backup-file-progress',
                         stepPath,
                         stepCopiedBytes,
                     });
-                    if (token?.cancelled) {
-                        // Stop streams immediately
-                        read.destroy(new Error('cancelled'));
-                        write.destroy(new Error('cancelled'));
-                    }
-                });
-
-                write.on('close', resolve);
-
-                read.pipe(write);
+                },
             });
 
-            if (token?.cancelled) {
+            if (!completed || token?.cancelled) {
                 // Cleanup tmp file if present
                 try {
                     await unlink(destinationTemporaryPath);
@@ -98,12 +117,12 @@ export const planRun = async ({
             }
 
             // Rename temporary file to destination
-            await rename(destinationTemporaryPath, destinationAbsolutePath);
+            await tjs.rename(destinationTemporaryPath, destinationAbsolutePath);
 
             // Preserve mtime to match comparison logic
             try {
-                const { atime, mtime } = await stat(sourceAbsolutePath);
-                await utimes(destinationAbsolutePath, atime, mtime);
+                const { atim, mtim } = await tjs.stat(sourceAbsolutePath);
+                await tjs.utime(destinationAbsolutePath, atim, mtim);
             } catch {
                 // Do nothing
             }

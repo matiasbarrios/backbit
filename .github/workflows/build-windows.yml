@@ -1,0 +1,54 @@
+name: Build Windows
+
+# Instalador de Windows con tinyjs, sin publicar un release.
+# El .exe queda como artifact del run; npm run build-windows-in-github lo baja a out/.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Cache node_modules
+        uses: actions/cache@v6
+        with:
+          path: |
+            node_modules
+            ${{ format('{0}\\npm-cache', env.AppData) }}
+          key: windows-artifact-node-${{ hashFiles('package.json') }}
+          restore-keys: |
+            windows-artifact-node-
+
+      - run: npm install
+
+      - name: Install tinyjs and Inno Setup
+        shell: pwsh
+        run: |
+          irm https://tinyjs.app/install.ps1 | iex
+          Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\tinyjs"
+          winget install --id JRSoftware.InnoSetup -e --accept-source-agreements --accept-package-agreements
+
+      - name: Build with tinyjs
+        run: |
+          npm run tinyjs-build
+          npm run build-windows
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-x64-setup
+          path: dist/backbit-*-windows-x64-setup.exe
+          if-no-files-found: error
+          retention-days: 14

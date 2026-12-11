@@ -1,0 +1,24 @@
+{
+  "$schema": "https://tinyjs.app/schema/tinyjs.schema.json",
+  "name": "backbit",
+  "title": "BackBit",
+  "size": "1230x800",
+  "id": "com.backbit.backbit",
+  "version": "1.1.0",
+  "minTinyjsVersion": "0.74.0",
+  "icon": "build/icon1024.png",
+  "contextMenu": false,
+  "backend": "out/backend/main.js",
+  "frontend": {
+    "build": "npm run tinyjs-frontend-build",
+    "dist": "out/www",
+    "dev": "npm run tinyjs-frontend-dev",
+    "devUrl": "http://127.0.0.1:3010"
+  },
+  "macos": {
+    "signIdentity": "5B61825FAFB485522858BD2F5CA22CFC8AA907AE",
+    "notarize": {
+      "profile": "mmc-notary"
+    }
+  }
+}

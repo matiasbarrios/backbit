@@ -19,6 +19,7 @@ export default defineConfig([
             ecmaVersion: 2020,
             globals: {
                 ...globals.browser,
+                ...globals.node,
                 process: 'readonly',
                 __dirname: 'readonly',
             },
@@ -123,6 +124,21 @@ export default defineConfig([
                 },
             },
             react: { version: 'detect' },
+        },
+    },
+    {
+        // txiki.js runtime under tinyjs
+        files: ['src/backend/**/*.js'],
+        languageOptions: {
+            globals: {
+                tjs: 'readonly',
+            },
+        },
+    },
+    {
+        files: ['src/api/apis/linode.js', 'src/api/helpers/db.js'],
+        rules: {
+            'import/named': 'off',
         },
     },
 ])

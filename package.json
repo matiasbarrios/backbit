@@ -1,9 +1,8 @@
 {
 	"name": "backbit",
 	"productName": "BackBit",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Minimalist backup tool for mirroring a source folder to its destination.",
-	"main": "./out/main/index.js",
 	"author": {
 		"name": "Matías Barrios",
 		"email": "matias@magicalmixingconsole.com"
@@ -11,42 +10,30 @@
 	"homepage": "https://github.com/matiasbarrios/backbit",
 	"license": "GPL-3.0",
 	"scripts": {
+		"build-linux": "node installer/linux/build.js",
+		"build-linux-in-github": "gh workflow run build-linux.yml --ref $(git rev-parse --abbrev-ref HEAD) && sleep 5 && id=$(gh run list --workflow build-linux.yml --limit 1 --json databaseId -q '.[0].databaseId') && gh run watch $id --exit-status && tmp=$(mktemp -d) && gh run download $id --name linux-amd64-deb --dir $tmp && mkdir -p out/linux-amd64-deb && mv -f $tmp/* out/linux-amd64-deb/ && rm -rf $tmp",
+		"build-windows": "node installer/windows/build.js",
+		"build-windows-in-github": "gh workflow run build-windows.yml --ref $(git rev-parse --abbrev-ref HEAD) && sleep 5 && id=$(gh run list --workflow build-windows.yml --limit 1 --json databaseId -q '.[0].databaseId') && gh run watch $id --exit-status && tmp=$(mktemp -d) && gh run download $id --name windows-x64-setup --dir $tmp && mkdir -p out/windows-x64-exe && mv -f $tmp/* out/windows-x64-exe/ && rm -rf $tmp",
+		"build-mac": "node installer/mac/build.js",
+		"build-all-in-mac": "node installer/build-all-in-mac.js",
+		"release": "node installer/release.js",
+		"tinyjs-backend": "esbuild src/backend/main.js --bundle --format=esm --platform=neutral \"--external:tjs:*\" --log-level=warning --outfile=out/backend/main.js",
+		"tinyjs-frontend-dev": "vite",
+		"tinyjs-frontend-build": "vite build",
+		"tinyjs-dev": "npm run tinyjs-backend && tinyjs dev",
+		"tinyjs-build": "npm run tinyjs-backend && tinyjs build",
 		"lint": "eslint .",
 		"lint:fix": "eslint . --fix",
 		"tests": "node src/dev/tests.mjs",
-		"tests:many": "node src/dev/tests.mjs --count=100 --extra-dest=20",
-		"start": "electron-vite preview",
-		"dev": "electron-vite dev",
-		"build": "electron-vite build",
-		"postinstall": "electron-builder install-app-deps",
-		"build:unpack": "npm run build && electron-builder --dir",
-		"build:win": "npm run build && electron-builder --win -p never",
-		"build:mac": "npm run build && electron-builder --mac dmg -p never",
-		"build:linux": "npm run build && electron-builder --linux -p never"
+		"tests:many": "node src/dev/tests.mjs --count=100 --extra-dest=20"
 	},
-	"build": {
-		"nsis": {
-			"differentialPackage": false
-		},
-		"dmg": {
-			"writeUpdateInfo": false
-		},
-		"linux": {
-			"target": ["deb", "AppImage"]
-		}
-	},
-	"dependencies": {
-		"@electron-toolkit/preload": "^3.0.2",
-		"@electron-toolkit/utils": "^4.0.0"
-	},
+	"dependencies": {},
 	"devDependencies": {
 		"@eslint/js": "^9.31.0",
 		"@radix-ui/react-icons": "^1.3.2",
 		"@radix-ui/themes": "^3.2.1",
 		"@vitejs/plugin-react": "^4.3.4",
-		"electron": "^37.2.3",
-		"electron-builder": "^25.1.8",
-		"electron-vite": "^4.0.0",
+		"esbuild": "^0.25.0",
 		"eslint": "^9.31.0",
 		"eslint-plugin-import": "^2.32.0",
 		"eslint-plugin-react": "^7.37.5",
